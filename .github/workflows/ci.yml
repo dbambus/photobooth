@@ -10,8 +10,8 @@ jobs:
     name: black
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       # Pinned, so a new black release cannot turn the check red on its own.
@@ -27,8 +27,8 @@ jobs:
         # 3.13 is what Debian 13 on the NUC ships.
         python-version: ["3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       # Only what the tests import. gphoto2, pycups and Qt are not needed:
