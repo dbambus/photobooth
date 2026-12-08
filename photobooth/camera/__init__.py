@@ -32,13 +32,13 @@ RETRY_DELAY_SECONDS = 0.5
 
 # Available camera modules as tuples of (config name, module name, class name)
 modules = (
-    ('python-gphoto2', 'CameraGphoto2', 'CameraGphoto2'),
-    ('gphoto2-cffi', 'CameraGphoto2Cffi', 'CameraGphoto2Cffi'),
-    ('gphoto2-commandline', 'CameraGphoto2CommandLine',
-     'CameraGphoto2CommandLine'),
-    ('opencv', 'CameraOpenCV', 'CameraOpenCV'),
-    ('picamera', 'CameraPicamera', 'CameraPicamera'),
-    ('dummy', 'CameraDummy', 'CameraDummy'))
+    ("python-gphoto2", "CameraGphoto2", "CameraGphoto2"),
+    ("gphoto2-cffi", "CameraGphoto2Cffi", "CameraGphoto2Cffi"),
+    ("gphoto2-commandline", "CameraGphoto2CommandLine", "CameraGphoto2CommandLine"),
+    ("opencv", "CameraOpenCV", "CameraOpenCV"),
+    ("picamera", "CameraPicamera", "CameraPicamera"),
+    ("dummy", "CameraDummy", "CameraDummy"),
+)
 
 
 class Camera:
@@ -54,25 +54,33 @@ class Camera:
         self._cap = None
         self._pic_dims = None
 
-        self._is_preview = self._cfg.getBool('Photobooth', 'show_preview')
-        self._is_keep_pictures = self._cfg.getBool('Storage', 'keep_pictures')
+        self._is_preview = self._cfg.getBool("Photobooth", "show_preview")
+        self._is_keep_pictures = self._cfg.getBool("Storage", "keep_pictures")
         self._capture_error_retry = self._cfg.getInt(
-            'Photobooth', 'capture_error_retry')
+            "Photobooth", "capture_error_retry"
+        )
 
-        rot_vals = {0: None, 90: Image.ROTATE_90, 180: Image.ROTATE_180,
-                    270: Image.ROTATE_270}
-        self._rotation = rot_vals[self._cfg.getInt('Camera', 'rotation')]
+        rot_vals = {
+            0: None,
+            90: Image.ROTATE_90,
+            180: Image.ROTATE_180,
+            270: Image.ROTATE_270,
+        }
+        self._rotation = rot_vals[self._cfg.getInt("Camera", "rotation")]
 
     def startup(self):
 
         self._cap = self._cam()
 
-        logging.info('Using camera {} preview functionality'.format(
-            'with' if self._is_preview else 'without'))
+        logging.info(
+            "Using camera {} preview functionality".format(
+                "with" if self._is_preview else "without"
+            )
+        )
 
-        self._cap.setCaptureRaw(self._cfg.getBool('Camera', 'capture_raw'))
+        self._cap.setCaptureRaw(self._cfg.getBool("Camera", "capture_raw"))
 
-        test_picture = self._getPictureWithRetry('Startup')
+        test_picture = self._getPictureWithRetry("Startup")
         test_picture = self._toImage(test_picture)
         if self._rotation is not None:
             test_picture = test_picture.transpose(self._rotation)
@@ -80,18 +88,19 @@ class Camera:
         self._pic_dims = PictureDimensions(self._cfg, test_picture.size)
         self._is_preview = self._is_preview and self._cap.hasPreview
 
-        background = self._cfg.get('Picture', 'background')
+        background = self._cfg.get("Picture", "background")
         if len(background) > 0:
             logging.info('Using background "{}"'.format(background))
             bg_picture = Image.open(background)
             self._template = bg_picture.resize(self._pic_dims.outputSize)
         else:
-            self._template = Image.new('RGB', self._pic_dims.outputSize,
-                                       (255, 255, 255))
+            self._template = Image.new(
+                "RGB", self._pic_dims.outputSize, (255, 255, 255)
+            )
 
         self.setIdle()
-        logging.info('Idle waiting for camera events')
-        self._comm.send(Workers.MASTER, StateMachine.CameraEvent('ready'))
+        logging.info("Idle waiting for camera events")
+        self._comm.send(Workers.MASTER, StateMachine.CameraEvent("ready"))
 
     def teardown(self, state):
 
@@ -147,9 +156,10 @@ class Camera:
                 picture = picture.resize(self._pic_dims.previewSize)
                 picture = ImageOps.mirror(picture)
                 byte_data = BytesIO()
-                picture.save(byte_data, format='jpeg', quality=70)
-                self._comm.send(Workers.GUI,
-                                StateMachine.CameraEvent('preview', byte_data))
+                picture.save(byte_data, format="jpeg", quality=70)
+                self._comm.send(
+                    Workers.GUI, StateMachine.CameraEvent("preview", byte_data)
+                )
 
     @staticmethod
     def _toImage(picture):
@@ -178,27 +188,33 @@ class Camera:
             except Exception as e:
                 picture = None
                 logging.warning(
-                    '{}: attempt {}/{} raised an exception: {}'.format(
-                        context, attempt, attempts, e))
+                    "{}: attempt {}/{} raised an exception: {}".format(
+                        context, attempt, attempts, e
+                    )
+                )
 
             if picture is not None:
                 return picture
 
             if attempt < attempts:
                 logging.warning(
-                    '{}: attempt {}/{} returned no picture, retrying'.format(
-                        context, attempt, attempts))
+                    "{}: attempt {}/{} returned no picture, retrying".format(
+                        context, attempt, attempts
+                    )
+                )
                 time.sleep(RETRY_DELAY_SECONDS)
 
         raise RuntimeError(
-            '{}: camera did not return a picture after {} attempt(s)'.format(
-                context, attempts))
+            "{}: camera did not return a picture after {} attempt(s)".format(
+                context, attempts
+            )
+        )
 
     def capturePicture(self, state):
-        logging.info('capturing picture {}'.format(state.num_picture + 1))
+        logging.info("capturing picture {}".format(state.num_picture + 1))
 
         self.setIdle()
-        picture = self._getPictureWithRetry('Capture')
+        picture = self._getPictureWithRetry("Capture")
 
         if isinstance(picture, (bytes, bytearray)) and self._rotation is None:
             # The camera already handed us a JPEG and nothing has to be
@@ -210,23 +226,22 @@ class Camera:
             picture = self._toImage(picture)
             if self._rotation is not None:
                 picture = picture.transpose(self._rotation)
-            logging.info('Got picture with size: {}'.format(picture.size))
+            logging.info("Got picture with size: {}".format(picture.size))
             byte_data = BytesIO()
-            picture.save(byte_data, format='jpeg')
+            picture.save(byte_data, format="jpeg")
 
         self._pictures.append(byte_data)
         self.setActive()
 
         if self._is_keep_pictures:
-            self._comm.send(Workers.WORKER,
-                            StateMachine.CameraEvent('capture', byte_data))
+            self._comm.send(
+                Workers.WORKER, StateMachine.CameraEvent("capture", byte_data)
+            )
 
         if state.num_picture < self._pic_dims.totalNumPictures:
-            self._comm.send(Workers.MASTER,
-                            StateMachine.CameraEvent('countdown'))
+            self._comm.send(Workers.MASTER, StateMachine.CameraEvent("countdown"))
         else:
-            self._comm.send(Workers.MASTER,
-                            StateMachine.CameraEvent('assemble'))
+            self._comm.send(Workers.MASTER, StateMachine.CameraEvent("assemble"))
 
     def assemblePicture(self):
 
@@ -241,12 +256,11 @@ class Camera:
             # is larger than the thumbnail. It only steps down in powers of
             # two, so a resize is still needed afterwards - but on far fewer
             # pixels.
-            shot.draft('RGB', thumb_size)
+            shot.draft("RGB", thumb_size)
             resized = shot if shot.size == thumb_size else shot.resize(thumb_size)
             picture.paste(resized, self._pic_dims.thumbnailOffset[i])
 
         byte_data = BytesIO()
-        picture.save(byte_data, format='jpeg')
-        self._comm.send(Workers.MASTER,
-                        StateMachine.CameraEvent('review', byte_data))
+        picture.save(byte_data, format="jpeg")
+        self._comm.send(Workers.MASTER, StateMachine.CameraEvent("review", byte_data))
         self._pictures = []

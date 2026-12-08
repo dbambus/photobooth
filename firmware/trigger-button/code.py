@@ -18,6 +18,7 @@ Shift+Space rather than plain Space is intentional and does not need to be
 "just Space": Qt reports the same Key_Space for both, since Space has no
 shifted variant to remap to - only the (unused) modifier bit differs.
 """
+
 import time
 
 import board

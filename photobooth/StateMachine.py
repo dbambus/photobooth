@@ -19,7 +19,6 @@
 
 import logging
 
-
 CAPMODE_STATIC = "static"
 CAPMODE_BOOMERANG = "boomerang"
 
