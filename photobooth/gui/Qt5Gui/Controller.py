@@ -225,22 +225,22 @@ class Controller(GuiSkeleton):
             self._comm.send(Workers.MASTER, GuiEvent("retry"))
         else:
             self._comm.send(Workers.MASTER, GuiEvent("abort"))
-            
+
     def get_pixmap_from_pil(pil_img):
         """Converts a PIL image to a QPixmap without using PIL.ImageQt"""
         # 1. Convert to RGB to ensure compatibility
         if pil_img.mode != "RGB":
             pil_img = pil_img.convert("RGB")
-        
+
         # 2. Save to a byte buffer (RAM)
         byte_array = io.BytesIO()
-        pil_img.save(byte_array, format='PNG')
-    
+        pil_img.save(byte_array, format="PNG")
+
         # 3. Load into Qt
         q_image = QImage()
         q_image.loadFromData(byte_array.getvalue())
-    
-        return QPixmap.fromImage(q_image)         
+
+        return QPixmap.fromImage(q_image)
 
     def showWelcome(self, state):
         self._disableTrigger()
@@ -320,16 +320,16 @@ class Controller(GuiSkeleton):
 
     def updateCountdown(self, event):
         pil_picture = Image.open(event.picture)
-        
+
         if pil_picture.mode != "RGB":
             pil_picture = pil_picture.convert("RGB")
-            
+
         buffer = io.BytesIO()
         pil_picture.save(buffer, format="jpeg")
-        
+
         q_image = QImage()
         q_image.loadFromData(buffer.getvalue())
-        
+
         self._gui.centralWidget().picture = q_image
         self._gui.centralWidget().update()
 
@@ -376,7 +376,7 @@ class Controller(GuiSkeleton):
                 *num_pic,
                 skip,
                 state.gif,
-                self.expectedCaptureDuration()
+                self.expectedCaptureDuration(),
             ),
             fade=False,
         )
@@ -391,10 +391,10 @@ class Controller(GuiSkeleton):
         with Image.open(path) as pil_img:
             if pil_img.mode != "RGB":
                 pil_img = pil_img.convert("RGB")
-            
+
             byte_array = io.BytesIO()
-            pil_img.save(byte_array, format='jpeg')
-            
+            pil_img.save(byte_array, format="jpeg")
+
             q_img = QImage()
             q_img.loadFromData(byte_array.getvalue())
             return q_img
