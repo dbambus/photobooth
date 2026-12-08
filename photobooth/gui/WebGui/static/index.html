@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photobooth</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main id="stage">
+
+    <section class="screen" data-screen="wait">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="caption" id="wait-message"></p>
+    </section>
+
+    <section class="screen" data-screen="welcome">
+      <h1 class="title">Photobooth</h1>
+      <button class="big-button" data-action="start">Starten</button>
+      <p class="hint">oder Enter drücken</p>
+    </section>
+
+    <section class="screen" data-screen="idle" data-tap="trigger">
+      <p class="kicker">Drück den</p>
+      <button class="big-button pulse" data-action="trigger">Knopf!</button>
+      <button class="small-button" id="boomerang-button" data-action="triggerVideo">Boomerang!</button>
+    </section>
+
+    <section class="screen" data-screen="greeter" data-tap="countdown">
+      <p class="kicker" id="greeter-kicker">Mach dich bereit!</p>
+      <div class="grid" id="greeter-grid" aria-hidden="true"></div>
+      <p class="caption" id="greeter-caption"></p>
+      <div class="timebar"><div class="timebar-fill" id="greeter-bar"></div></div>
+    </section>
+
+    <section class="screen screen-preview" data-screen="countdown">
+      <img id="preview" alt="">
+      <div class="countdown">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-track" cx="60" cy="60" r="54"></circle>
+          <circle class="ring-fill" id="ring-fill" cx="60" cy="60" r="54"></circle>
+        </svg>
+        <span class="countdown-number" id="countdown-number"></span>
+      </div>
+      <p class="badge" id="countdown-badge"></p>
+    </section>
+
+    <section class="screen" data-screen="capture">
+      <p class="kicker" id="capture-kicker">Bitte lächeln!</p>
+      <p class="caption" id="capture-caption"></p>
+      <div class="timebar wide"><div class="timebar-fill" id="capture-bar"></div></div>
+    </section>
+
+    <section class="screen screen-picture" data-screen="review">
+      <img id="review-picture" alt="Dein Foto">
+      <div class="timebar bottom"><div class="timebar-fill" id="review-bar"></div></div>
+    </section>
+
+    <section class="screen" data-screen="error">
+      <div class="card">
+        <h2 id="error-origin"></h2>
+        <p id="error-message"></p>
+        <div class="card-buttons">
+          <button class="small-button primary" data-action="retry">Nochmal versuchen</button>
+          <button class="small-button" data-action="abort">Abbrechen</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="flash" aria-hidden="true"></div>
+  <div id="offline" hidden>Verbindung zur Fotobox wird hergestellt …</div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

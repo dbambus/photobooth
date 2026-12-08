@@ -197,6 +197,8 @@ setup(
         # Only needed to develop a RAW file when the camera is configured to
         # write RAW without an accompanying JPEG.
         "raw": ["rawpy"],
+        # Web GUI ([Gui] module = Web) instead of the Qt window
+        "web": ["aiohttp"],
         "dev": [
             "setuptools",
             "wheel",
@@ -212,7 +214,7 @@ setup(
     # If using Python 2.6 or earlier, then these have to be included in
     # MANIFEST.in as well.
     package_data={  # Optional
-        "photobooth": ["*.cfg"],
+        "photobooth": ["*.cfg", "gui/WebGui/static/*"],
     },
     # Although 'package_data' is the preferred approach, in some case you may
     # need to place data files outside of your packages. See:

@@ -1,0 +1,274 @@
+/* Photobooth web GUI. Sized in vmin/vh so it fills any screen, from the
+   1024x600 touch display to a full HD monitor. */
+
+@font-face {
+  font-family: "Amatic SC";
+  src: url("/fonts/AmaticSC-Regular.ttf") format("truetype");
+  font-weight: 400;
+}
+@font-face {
+  font-family: "Amatic SC";
+  src: url("/fonts/AmaticSC-Bold.ttf") format("truetype");
+  font-weight: 700;
+}
+
+:root {
+  --bg: #fbf8f3;
+  --bg-accent: #eef6e6;
+  --ink: #2f3a2a;
+  --muted: #7d8a74;
+  --accent: #49a300;
+  --accent-dark: #3a8200;
+  --warm: #ff7a59;
+  --font: "Amatic SC", "Segoe Print", cursive;
+  --ui-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 20%, var(--bg-accent), var(--bg) 60%);
+  color: var(--ink);
+  font-family: var(--font);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.hide-cursor, body.hide-cursor * { cursor: none !important; }
+
+#stage { position: fixed; inset: 0; }
+
+/* -- Screens: exactly one is visible, switched by data-active ------------ */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3vh;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 220ms ease, visibility 0s linear 220ms;
+}
+.screen.active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 220ms ease;
+}
+/* The countdown follows straight after the button press: no fade. */
+.screen[data-screen="countdown"].active { transition: none; }
+
+/* -- Typography -------------------------------------------------------- */
+
+.title { font-size: 18vmin; font-weight: 700; margin: 0; color: var(--accent); }
+.kicker { font-size: 12vmin; font-weight: 700; margin: 0; line-height: 1; }
+.caption { font-size: 7vmin; margin: 0; color: var(--muted); }
+.hint { font-family: var(--ui-font); font-size: 2.2vmin; color: var(--muted); margin: 0; }
+
+/* -- Buttons ----------------------------------------------------------- */
+
+button {
+  font-family: var(--font);
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  color: white;
+  background: var(--accent);
+  transition: transform 120ms ease, background 120ms ease;
+}
+button:active { transform: scale(0.96); background: var(--accent-dark); }
+
+.big-button {
+  font-size: 16vmin;
+  line-height: 1;
+  padding: 3vmin 9vmin 4vmin;
+  border-radius: 999px;
+  box-shadow: 0 2vmin 5vmin rgba(73, 163, 0, 0.35);
+}
+.small-button {
+  font-size: 6vmin;
+  padding: 1vmin 5vmin 1.5vmin;
+  border-radius: 999px;
+  background: white;
+  color: var(--accent);
+  box-shadow: 0 0.5vmin 2vmin rgba(0, 0, 0, 0.1);
+}
+.small-button.primary { background: var(--accent); color: white; }
+
+.pulse { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); box-shadow: 0 3vmin 7vmin rgba(73, 163, 0, 0.45); }
+}
+
+/* -- Wait -------------------------------------------------------------- */
+
+.spinner {
+  width: 14vmin;
+  height: 14vmin;
+  border-radius: 50%;
+  border: 1.6vmin solid var(--bg-accent);
+  border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* -- Greeter: the layout of the final picture -------------------------- */
+
+.grid {
+  display: grid;
+  gap: 1.2vmin;
+  padding: 1.6vmin;
+  background: white;
+  border-radius: 2vmin;
+  box-shadow: 0 1vmin 4vmin rgba(0, 0, 0, 0.08);
+}
+.grid span {
+  width: 12vmin;
+  height: 8vmin;
+  border-radius: 1vmin;
+  background: var(--accent);
+  opacity: 0.85;
+}
+.grid span.skip { background: var(--bg-accent); }
+
+/* -- Time bars --------------------------------------------------------- */
+
+.timebar {
+  width: 40vw;
+  height: 1.2vmin;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+.timebar.wide { width: 60vw; height: 2vmin; }
+.timebar.bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  border-radius: 0;
+  background: transparent;
+}
+.timebar-fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  border-radius: inherit;
+}
+
+/* -- Countdown with live preview --------------------------------------- */
+
+.screen-preview { background: #111; }
+#preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.countdown {
+  position: absolute;
+  right: 4vmin;
+  bottom: 4vmin;
+  width: 26vmin;
+  height: 26vmin;
+  display: grid;
+  place-items: center;
+}
+.ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 9; }
+.ring-track { stroke: rgba(255, 255, 255, 0.25); }
+.ring-fill {
+  stroke: white;
+  stroke-linecap: round;
+  stroke-dasharray: 339.3;
+  stroke-dashoffset: 0;
+}
+.countdown-number {
+  position: relative;
+  font-size: 18vmin;
+  font-weight: 700;
+  color: white;
+  text-shadow: 0 0.5vmin 2vmin rgba(0, 0, 0, 0.5);
+}
+.countdown-number.tick { animation: tick 1s ease-out; }
+@keyframes tick {
+  0% { transform: scale(1.35); opacity: 0.4; }
+  25% { transform: scale(1); opacity: 1; }
+}
+.badge {
+  position: absolute;
+  left: 4vmin;
+  top: 4vmin;
+  margin: 0;
+  padding: 0.6vmin 3vmin 1vmin;
+  border-radius: 999px;
+  font-size: 6vmin;
+  font-weight: 700;
+  color: white;
+  background: rgba(0, 0, 0, 0.35);
+}
+.badge:empty { display: none; }
+
+/* -- Review ------------------------------------------------------------ */
+
+.screen-picture { background: #111; }
+#review-picture {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transform: scale(0.97);
+  transition: transform 600ms ease;
+}
+.screen-picture.active #review-picture { transform: scale(1); }
+
+/* -- Error ------------------------------------------------------------- */
+
+.card {
+  max-width: 70vw;
+  padding: 4vmin 6vmin;
+  border-radius: 3vmin;
+  background: white;
+  box-shadow: 0 2vmin 6vmin rgba(0, 0, 0, 0.12);
+  text-align: center;
+}
+.card h2 { font-size: 9vmin; margin: 0 0 1vmin; color: var(--warm); }
+.card p { font-family: var(--ui-font); font-size: 2.6vmin; margin: 0 0 4vmin; }
+.card-buttons { display: flex; gap: 2vmin; justify-content: center; }
+
+/* -- Overlays ---------------------------------------------------------- */
+
+#flash {
+  position: fixed;
+  inset: 0;
+  background: white;
+  opacity: 0;
+  pointer-events: none;
+}
+#flash.fire { animation: flash 170ms ease-out; }
+@keyframes flash { from { opacity: 0.85; } to { opacity: 0; } }
+
+#offline {
+  position: fixed;
+  left: 50%;
+  bottom: 3vmin;
+  transform: translateX(-50%);
+  padding: 1vmin 3vmin;
+  border-radius: 999px;
+  font-family: var(--ui-font);
+  font-size: 2vmin;
+  color: white;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse, .spinner, .countdown-number.tick { animation: none; }
+}

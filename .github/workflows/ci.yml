@@ -33,5 +33,5 @@ jobs:
           python-version: ${{ matrix.python-version }}
       # Only what the tests import. gphoto2, pycups and Qt are not needed:
       # the tests use CameraDummy and never start the GUI.
-      - run: pip install Pillow requests pytest
+      - run: pip install Pillow requests aiohttp pytest
       - run: pytest -v
