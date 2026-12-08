@@ -155,6 +155,19 @@ class Flow:
     def is_preview_wanted(self):
         return self.view.get("screen") == "countdown"
 
+    @property
+    def can_configure(self):
+        """Settings may only change on the welcome screen, like in the Qt GUI."""
+        return self.view.get("screen") == "welcome"
+
+    def restart(self):
+        """Restart the photobooth, e.g. to apply changed settings."""
+        self._cancelTimers()
+        self._is_trigger = False
+        self._is_escape = False
+        self._show("wait", message="restarting")
+        self._send(TeardownEvent(TeardownEvent.RESTART))
+
     # -- Input from the browser --------------------------------------------
 
     def on_client(self, message):
@@ -334,7 +347,8 @@ class Flow:
         if state.target == TeardownEvent.WELCOME:
             self._send(GuiEvent("welcome"))
         else:
-            self._show("wait", message="shutdown")
+            restart = state.target == TeardownEvent.RESTART
+            self._show("wait", message="restarting" if restart else "shutdown")
             self._stop()
 
     # -- Capture duration ----------------------------------------------------

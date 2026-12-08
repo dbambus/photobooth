@@ -31,12 +31,14 @@ import json
 import logging
 import os
 import threading
+import uuid
 
 from aiohttp import WSMsgType, web
 
 from ...Threading import Workers
 from ... import StateMachine
 from ..GuiPostprocessor import GuiPostprocessor
+from . import Settings
 from .Flow import Flow
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -121,9 +123,27 @@ def make_postprocessor(config):
         return None
 
 
-def make_app(flow, clients, sounds=None):
-    """Create the aiohttp application serving page, picture and WebSocket."""
+def is_local(request):
+    """Whether the request comes from this computer.
+
+    The settings hold passwords and restart the photobooth, so they are
+    only served to the browser on the photobooth itself, even when
+    web_host makes the GUI reachable from the network.
+    """
+    remote = request.remote or ""
+    return remote in ("127.0.0.1", "::1") or remote.startswith(("127.", "::ffff:127."))
+
+
+def make_app(flow, clients, sounds=None, config=None):
+    """Create the aiohttp application serving page, picture and WebSocket.
+
+    :param config: the configuration the settings form edits; without it
+        there is no settings form
+    """
     sounds = sounds or {}
+    # Changes with every start, so the settings page can tell when the
+    # photobooth is back after a restart.
+    instance = uuid.uuid4().hex
 
     async def index(request):
         return web.FileResponse(os.path.join(STATIC_DIR, "index.html"))
@@ -166,8 +186,54 @@ def make_app(flow, clients, sounds=None):
             raise web.HTTPNotFound()
         return web.FileResponse(path)
 
+    def settings_allowed(request):
+        if config is None:
+            raise web.HTTPNotFound()
+        if not is_local(request):
+            raise web.HTTPForbidden(
+                text="Die Einstellungen gibt es nur am Photobooth selbst."
+            )
+
+    async def settings_page(request):
+        settings_allowed(request)
+        return web.FileResponse(os.path.join(STATIC_DIR, "settings.html"))
+
+    async def settings_get(request):
+        settings_allowed(request)
+        return web.json_response(
+            {
+                "sections": Settings.schema(config),
+                "editable": flow.can_configure,
+                "instance": instance,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    async def settings_post(request):
+        settings_allowed(request)
+        if not flow.can_configure:
+            return web.json_response(
+                {"error": "Nur auf dem Startbildschirm möglich"}, status=409
+            )
+        try:
+            values = await request.json()
+        except ValueError:
+            return web.json_response({"error": "Ungültige Daten"}, status=400)
+
+        errors = Settings.apply(config, values)
+        if errors:
+            return web.json_response({"errors": errors}, status=400)
+
+        config.write()
+        logging.info("WebGui: Settings saved, restarting")
+        flow.restart()
+        return web.json_response({"ok": True})
+
     app = web.Application()
     app.router.add_get("/", index)
+    app.router.add_get("/settings", settings_page)
+    app.router.add_get("/api/settings", settings_get)
+    app.router.add_post("/api/settings", settings_post)
     app.router.add_get("/sound/{name}.wav", sound)
     app.router.add_get("/ws", websocket)
     app.router.add_get("/picture/{id}.jpg", picture)
@@ -242,7 +308,9 @@ class WebGui:
 
         threading.Thread(target=receive, name="WebGuiReceiver", daemon=True).start()
 
-        runner = web.AppRunner(make_app(flow, clients, sound_files(self._cfg)))
+        runner = web.AppRunner(
+            make_app(flow, clients, sound_files(self._cfg), self._cfg)
+        )
         await runner.setup()
         site = web.TCPSite(runner, self._host, self._port)
         await site.start()

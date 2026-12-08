@@ -71,6 +71,20 @@ body.hide-cursor, body.hide-cursor * { cursor: none !important; }
 .caption { font-size: 7vmin; margin: 0; color: var(--muted); }
 .hint { font-family: var(--ui-font); font-size: 2.2vmin; color: var(--muted); margin: 0; }
 
+.corner-link {
+  position: absolute;
+  top: 3vmin;
+  right: 3vmin;
+  font-family: var(--ui-font);
+  font-size: max(14px, 2.4vmin);
+  color: var(--muted);
+  text-decoration: none;
+  padding: 1.2vmin 2vmin;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+.corner-link:hover, .corner-link:focus-visible { color: var(--accent-dark); }
+
 /* -- Buttons ----------------------------------------------------------- */
 
 button {

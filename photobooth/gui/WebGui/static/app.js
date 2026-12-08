@@ -11,6 +11,7 @@ const MESSAGES = {
   starting: "Die Fotobox startet …",
   processing: "Dein Foto wird fertig …",
   shutdown: "Wird beendet …",
+  restarting: "Starte neu …",
 };
 
 // Labels of postprocess offers come from the server's gettext, which may

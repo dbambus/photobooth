@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photobooth – Einstellungen</title>
+  <link rel="stylesheet" href="/static/settings.css">
+</head>
+<body>
+  <header>
+    <h1>Einstellungen</h1>
+    <p id="status" role="status"></p>
+  </header>
+
+  <div id="layout">
+    <nav id="sections" aria-label="Bereiche"></nav>
+    <form id="form" novalidate></form>
+  </div>
+
+  <footer>
+    <button type="button" id="defaults" class="secondary">Bereich auf Standard</button>
+    <span class="spacer"></span>
+    <a href="/" class="button secondary">Abbrechen</a>
+    <button type="submit" form="form" id="save">Speichern und neu starten</button>
+  </footer>
+
+  <script src="/static/settings.js"></script>
+</body>
+</html>

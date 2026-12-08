@@ -232,6 +232,25 @@ def test_teardown_exit_stops_gui(h, target):
     assert h.stopped
 
 
+def test_teardown_shows_restart_or_shutdown(h):
+    h.flow.on_state(sm.TeardownState(sm.TeardownEvent.RESTART))
+    assert h.flow.view["message"] == "restarting"
+    h.flow.on_state(sm.TeardownState(sm.TeardownEvent.EXIT))
+    assert h.flow.view["message"] == "shutdown"
+
+
+def test_settings_only_on_welcome_and_restart(h):
+    h.flow.on_state(sm.IdleState())
+    assert not h.flow.can_configure
+    h.flow.on_state(sm.WelcomeState())
+    assert h.flow.can_configure
+
+    h.flow.restart()
+    assert isinstance(h.sent[-1], sm.TeardownEvent)
+    assert h.sent[-1].target == sm.TeardownEvent.RESTART
+    assert not h.flow.can_configure
+
+
 def test_hide_cursor_is_passed_on(tmp_path):
     h = make(tmp_path, {("Gui", "hide_cursor"): True})
     h.flow.on_state(sm.IdleState())
