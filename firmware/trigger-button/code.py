@@ -38,6 +38,12 @@ keypress_pins = [board.D2, board.D3]
 keys_pressed = ["Ich Liebe Dich!\n", Keycode.SPACE]
 control_key = Keycode.SHIFT
 
+# A mechanical contact bounces for a few milliseconds when it closes and
+# again when it opens. A press only counts if the pin is still low after
+# DEBOUNCE_S, and after the release the pin is ignored for the same time -
+# otherwise the bounce on release reads as a second press.
+DEBOUNCE_S = 0.05
+
 # The keyboard object!
 time.sleep(1)  # Sleep for a bit to avoid a race condition on some systems
 keyboard = Keyboard(usb_hid.devices)
@@ -84,11 +90,16 @@ while True:
     # Check each pin
     for key_pin in key_pin_array:
         if not key_pin.value:  # Is it grounded?
+            time.sleep(DEBOUNCE_S)
+            if key_pin.value:
+                continue  # Only a glitch, not a real press.
+
             i = key_pin_array.index(key_pin)
             print("Pin #%d is grounded." % i)
 
             while not key_pin.value:
-                pass  # Hold here until released - crude debounce.
+                pass  # Hold here until released.
+            time.sleep(DEBOUNCE_S)  # Let the release bounce settle.
 
             key = keys_pressed[i]  # Get the corresponding Keycode or string
             if isinstance(key, str):  # If it's a string...

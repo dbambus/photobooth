@@ -23,6 +23,9 @@ import logging
 CAPMODE_STATIC = "static"
 CAPMODE_BOOMERANG = "boomerang"
 
+# Events that start a new round from the idle screen
+TRIGGER_EVENTS = ("trigger", "triggerVideo")
+
 
 class Context:
     def __init__(self, communicator, omit_welcome=False):
@@ -92,6 +95,17 @@ class Context:
             elif event.target == TeardownEvent.RESTART:
                 self._comm.bcast(None)
                 return 123
+        elif (
+            isinstance(event, (GuiEvent, GpioEvent))
+            and event.name in TRIGGER_EVENTS
+            and not isinstance(self.state, IdleState)
+        ):
+            # A trigger only means something on the idle screen. One that
+            # arrives later - a bouncing button, a second press before the
+            # greeter is shown - is dropped instead of ending up as an error.
+            logging.info(
+                'Context: Ignoring "{}" in state "{}"'.format(event, self.state)
+            )
         else:
             self.state.handleEvent(event, self)
 

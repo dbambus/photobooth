@@ -129,6 +129,22 @@ class Controller(GuiSkeleton):
     def _disableTrigger(self):
         self._is_trigger = False
 
+    def _trigger(self, name="trigger"):
+        """Send a trigger to the master, at most once per idle screen.
+
+        The trigger is locked right here instead of waiting for the greeter
+        state to come back from the master: a second press in between - a
+        bouncing button, an impatient guest - would otherwise reach the
+        master while it is already in the greeter state.
+        """
+        if not self._is_trigger:
+            return
+        if name == "triggerVideo" and not self._is_gif_enabled:
+            return
+
+        self._disableTrigger()
+        self._comm.send(Workers.MASTER, GuiEvent(name))
+
     # Duration of the cross fade between screens
     FADE_MS = 220
     # Duration of the shutter flash
@@ -253,16 +269,12 @@ class Controller(GuiSkeleton):
         if self._is_gif_enabled:
             self._setWidget(
                 Screens.IdleMessage(
-                    lambda: self._comm.send(Workers.MASTER, GuiEvent("trigger")),
-                    lambda: self._comm.send(Workers.MASTER, GuiEvent("triggerVideo")),
+                    lambda: self._trigger("trigger"),
+                    lambda: self._trigger("triggerVideo"),
                 )
             )
         else:
-            self._setWidget(
-                Screens.IdleMessage(
-                    lambda: self._comm.send(Workers.MASTER, GuiEvent("trigger"))
-                )
-            )
+            self._setWidget(Screens.IdleMessage(lambda: self._trigger("trigger")))
 
     def showGreeter(self, state):
         self._enableEscape()
@@ -456,10 +468,10 @@ class Controller(GuiSkeleton):
     def _handleKeypressEvent(self, event):
         if self._is_escape and event.key() == QtCore.Qt.Key.Key_Escape:
             self._comm.send(Workers.MASTER, TeardownEvent(TeardownEvent.WELCOME))
-        elif self._is_trigger and event.key() == QtCore.Qt.Key.Key_Space:
-            self._comm.send(Workers.MASTER, GuiEvent("trigger"))
-        elif self._is_trigger and event.key() == QtCore.Qt.Key.Key_B:
-            self._comm.send(Workers.MASTER, GuiEvent("triggerVideo"))
+        elif event.key() == QtCore.Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._trigger("trigger")
+        elif event.key() == QtCore.Qt.Key.Key_B and not event.isAutoRepeat():
+            self._trigger("triggerVideo")
 
     def _showSetDateTime(self):
         self._disableTrigger()
