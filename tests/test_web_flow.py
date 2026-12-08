@@ -262,3 +262,163 @@ def test_current_view_tells_how_long_it_is_showing(h, monkeypatch):
     assert view["elapsed"] == 2.5
     # The published view itself stays untouched.
     assert "elapsed" not in h.flow.view
+
+
+# -- Printing ----------------------------------------------------------------
+
+
+def jpeg_bytes():
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGB", (30, 20), (200, 100, 50)).save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
+class FakePrinting:
+    """Stands in for GuiPostprocessor; records what would be printed."""
+
+    class Offer:
+        def __init__(self, label, action):
+            self.label = label
+            self.action = action
+
+    def __init__(self, connected=True, confirmation=True):
+        self.connected = connected
+        self.confirmation = confirmation
+        self.printed = []
+
+    def get(self, picture):
+        if not (self.connected and self.confirmation):
+            return []
+        return [self.Offer("Print", lambda: self.printed.append(picture.size))]
+
+    def do(self, picture):
+        if self.connected and not self.confirmation:
+            self.printed.append(picture.size)
+
+
+class Deferred:
+    """``background`` that keeps the jobs until ``finish`` is called."""
+
+    def __init__(self):
+        self.jobs = []
+
+    def __call__(self, fn, on_done):
+        self.jobs.append((fn, on_done))
+
+    def finish(self):
+        jobs, self.jobs = self.jobs, []
+        for fn, on_done in jobs:
+            result = fn()
+            if on_done is not None:
+                on_done(result)
+
+
+def printing_harness(tmp_path, printing, background=None, overrides=None):
+    h = Harness(tmp_path, overrides)
+    h.flow = Flow(
+        h.config,
+        send=h.sent.append,
+        publish=h.views.append,
+        call_later=h.clock.call_later,
+        postprocessor=printing,
+        background=background,
+    )
+    h.flow.on_state(sm.ReviewState(BytesIO(jpeg_bytes())))
+    h.sent.clear()
+    return h
+
+
+def test_print_is_offered_and_confirmed(tmp_path):
+    printing = FakePrinting()
+    h = printing_harness(
+        tmp_path, printing, overrides={("Photobooth", "postprocess_time"): 5}
+    )
+
+    h.flow.on_state(sm.PostprocessState())
+    assert h.screen == "postprocess"
+    assert h.flow.view["label"] == "Print"
+    assert h.flow.view["seconds"] == 5
+    assert h.flow.view["picture"].endswith(".jpg")
+
+    h.flow.on_client({"action": "confirm"})
+    h.flow.on_client({"action": "confirm"})  # a second tap prints nothing
+    assert printing.printed == [(30, 20)]
+    assert h.sent_names() == ["idle"]
+
+    # The timeout was cancelled with the confirmation.
+    h.clock.advance(60)
+    assert h.sent_names() == ["idle"]
+
+
+def test_print_offer_times_out_to_idle(tmp_path):
+    printing = FakePrinting()
+    h = printing_harness(
+        tmp_path, printing, overrides={("Photobooth", "postprocess_time"): 5}
+    )
+    h.flow.on_state(sm.PostprocessState())
+    h.clock.advance(5)
+    assert h.sent_names() == ["idle"]
+    assert printing.printed == []
+
+
+def test_no_offer_without_printer(tmp_path):
+    h = printing_harness(tmp_path, FakePrinting(connected=False))
+    h.flow.on_state(sm.PostprocessState())
+    assert h.sent_names() == ["idle"]
+    assert h.screen != "postprocess"
+
+
+def test_confirm_ignored_on_other_screens(tmp_path):
+    printing = FakePrinting()
+    h = printing_harness(tmp_path, printing)
+    h.flow.on_client({"action": "confirm"})
+    assert printing.printed == []
+    assert h.sent == []
+
+
+def test_print_without_confirmation_starts_on_review(tmp_path):
+    printing = FakePrinting(confirmation=False)
+    h = printing_harness(tmp_path, printing)
+    assert printing.printed == [(30, 20)]
+
+    h.flow.on_state(sm.PostprocessState())
+    assert h.sent_names() == ["idle"]
+
+
+def test_printer_check_runs_in_background(tmp_path):
+    background = Deferred()
+    h = printing_harness(tmp_path, FakePrinting(), background=background)
+    h.flow.on_state(sm.PostprocessState())
+    # Nothing shown until CUPS has answered.
+    assert h.screen == "review"
+
+    background.finish()
+    assert h.screen == "postprocess"
+
+
+def test_late_printer_answer_is_dropped(tmp_path):
+    background = Deferred()
+    h = printing_harness(tmp_path, FakePrinting(), background=background)
+    h.flow.on_state(sm.PostprocessState())
+    # The guest pressed Escape while CUPS was still thinking.
+    h.flow.on_state(sm.TeardownState(sm.TeardownEvent.WELCOME))
+    h.flow.on_state(sm.WelcomeState())
+
+    background.finish()
+    assert h.screen == "welcome"
+    assert "idle" not in h.sent_names()
+
+
+# -- Sound -------------------------------------------------------------------
+
+
+def test_countdown_view_carries_sound_settings(tmp_path):
+    off = make(tmp_path, {})
+    off.flow.on_state(sm.CountdownState(1))
+    assert off.flow.view["sound"] is None
+
+    on = make(tmp_path, {("Audio", "enable"): True, ("Audio", "volume"): 0.5})
+    on.flow.on_state(sm.CountdownState(1))
+    assert on.flow.view["sound"] == {"volume": 0.5}

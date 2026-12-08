@@ -124,3 +124,41 @@ def test_preview_frames_are_sent_as_binary(tmp_path):
         await ws.close()
 
     run(scenario, tmp_path)
+
+
+def test_sounds_are_served_only_when_enabled(tmp_path):
+    from photobooth.gui.WebGui.Server import sound_files
+
+    config = Config(str(tmp_path / "photobooth.cfg"))
+    assert sound_files(config) == {}
+
+    beep = tmp_path / "beep.wav"
+    beep.write_bytes(b"RIFF....WAVE")
+    config.set("Audio", "enable", "True")
+    config.set("Audio", "beep_wav", str(beep))
+    config.set("Audio", "shutter_wav", str(tmp_path / "missing.wav"))
+    sounds = sound_files(config)
+    assert list(sounds) == ["beep"]
+
+    async def main():
+        flow = Flow(config, send=list().append, publish=lambda v: None, call_later=None)
+        app = make_app(flow, Clients(), sounds)
+        async with TestClient(TestServer(app)) as client:
+            resp = await client.get("/sound/beep.wav")
+            assert resp.status == 200
+            assert await resp.read() == b"RIFF....WAVE"
+            resp = await client.get("/sound/shutter.wav")
+            assert resp.status == 404
+
+    asyncio.run(main())
+
+
+def test_printing_needs_pycups(tmp_path):
+    from photobooth.gui.WebGui.Server import make_postprocessor
+
+    config = Config(str(tmp_path / "photobooth.cfg"))
+    assert make_postprocessor(config) is None  # printing off
+
+    config.set("Printer", "enable", "True")
+    config.set("Printer", "module", "PyQt5")
+    assert make_postprocessor(config) is None  # needs the Qt GUI

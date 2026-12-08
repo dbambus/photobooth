@@ -29,6 +29,9 @@ Kept free of asyncio and aiohttp, so it can be tested with a fake clock.
 
 import logging
 import time
+from io import BytesIO
+
+from PIL import Image
 
 from ... import StateMachine
 from ...StateMachine import GuiEvent, TeardownEvent
@@ -47,20 +50,43 @@ class Flow:
     :param call_later: ``call_later(seconds, callback)`` returning a handle
         with ``cancel()``, e.g. ``asyncio.get_running_loop().call_later``
     :param stop: called once the GUI has to shut down
+    :param postprocessor: offers and runs printing, a
+        :class:`~photobooth.gui.GuiPostprocessor.GuiPostprocessor`; None if
+        printing is off
+    :param background: ``background(fn, on_done)`` runs ``fn`` outside the
+        event loop and hands its result to ``on_done`` back on the loop.
+        Asking CUPS whether the printer is there, and printing itself, can
+        take seconds and must not freeze the preview.
     """
 
-    def __init__(self, config, send, publish, call_later, stop=lambda: None):
+    def __init__(
+        self,
+        config,
+        send,
+        publish,
+        call_later,
+        stop=lambda: None,
+        postprocessor=None,
+        background=None,
+    ):
         self._send = send
         self._publish = publish
         self._call_later = call_later
         self._stop = stop
+        self._postprocessor = postprocessor
+        self._background = background or _runNow
 
         self._greeter_time = config.getInt("Photobooth", "greeter_time")
         self._countdown_time = config.getInt("Photobooth", "countdown_time")
         self._display_time = config.getInt("Photobooth", "display_time")
+        self._postprocess_time = config.getInt("Photobooth", "postprocess_time")
         self._is_gif_enabled = config.getBool("GIF", "enable")
-        self._is_printer_enabled = config.getBool("Printer", "enable")
         self._hide_cursor = config.getBool("Gui", "hide_cursor")
+        self._sound = (
+            {"volume": config.getFloat("Audio", "volume")}
+            if config.getBool("Audio", "enable")
+            else None
+        )
 
         num_x = config.getInt("Picture", "num_x")
         num_y = config.getInt("Picture", "num_y")
@@ -75,6 +101,10 @@ class Flow:
         self._is_escape = False
         self._picture = None
         self._picture_id = 0
+        # Counts the states received, so a result that comes back from the
+        # background after the photobooth moved on can be recognised.
+        self._state_serial = 0
+        self._offers = []
 
         self._capture_durations = []
         self._capture_started = None
@@ -91,6 +121,8 @@ class Flow:
             return
 
         self._cancelTimers()
+        self._state_serial += 1
+        self._offers = []
         self._is_trigger = False
         self._is_escape = True
 
@@ -140,6 +172,8 @@ class Flow:
             self._send(GuiEvent("countdown"))
         elif action == "start" and self.view["screen"] == "welcome":
             self._send(GuiEvent("start"))
+        elif action == "confirm" and self.view["screen"] == "postprocess":
+            self._confirm()
         elif action in ("retry", "abort") and self.view["screen"] == "error":
             self._send(GuiEvent(action))
         else:
@@ -210,6 +244,7 @@ class Flow:
             seconds=self._countdown_time,
             num_picture=state.num_picture,
             total=self._total_pictures,
+            sound=self._sound,
         )
         self._after(self._countdown_time, "capture")
 
@@ -241,11 +276,53 @@ class Flow:
         )
         self._after(self._display_time, "postprocess")
 
+        if self._postprocessor is not None:
+            # Printing without confirmation starts right away, like in the
+            # Qt GUI.
+            postprocessor = self._postprocessor
+            self._background(lambda: postprocessor.do(_toImage(picture)), None)
+
     def _postprocess(self, state):
-        # Printing is not part of the prototype yet. Without anything to
-        # confirm the Qt GUI goes straight back to idle as well.
-        if self._is_printer_enabled:
-            logging.warning("WebGui: Printing is not supported yet, skipping")
+        if self._postprocessor is None or self._picture is None:
+            self._send(GuiEvent("idle"))
+            return
+
+        # Whether there is anything to offer depends on the printer being
+        # connected right now, which is a question to CUPS.
+        serial = self._state_serial
+        postprocessor = self._postprocessor
+        picture = self._picture
+        self._background(
+            lambda: postprocessor.get(_toImage(picture)),
+            lambda offers: self._offer(serial, offers),
+        )
+
+    def _offer(self, serial, offers):
+        if serial != self._state_serial:
+            return  # The photobooth has moved on meanwhile.
+
+        if not offers:
+            # Nothing to confirm, e.g. the printer is unplugged.
+            self._send(GuiEvent("idle"))
+            return
+
+        # Like the Qt GUI this offers a single thing to confirm - printing.
+        self._offers = offers
+        self._show(
+            "postprocess",
+            picture="/picture/{}.jpg".format(self._picture_id),
+            label=offers[0].label,
+            seconds=self._postprocess_time,
+        )
+        self._after(self._postprocess_time, "idle")
+
+    def _confirm(self):
+        if not self._offers:
+            return
+        action = self._offers[0].action
+        self._offers = []
+        self._cancelTimers()
+        self._background(action, None)
         self._send(GuiEvent("idle"))
 
     def _error(self, state):
@@ -273,3 +350,17 @@ class Flow:
         self._capture_durations.append(time.monotonic() - self._capture_started)
         del self._capture_durations[:-CAPTURE_HISTORY]
         self._capture_started = None
+
+
+def _runNow(fn, on_done):
+    """Fallback for ``background``: run synchronously."""
+    result = fn()
+    if on_done is not None:
+        on_done(result)
+
+
+def _toImage(jpeg):
+    """Decode the JPEG for the printer modules, which expect a PIL image."""
+    image = Image.open(BytesIO(jpeg))
+    image.load()
+    return image

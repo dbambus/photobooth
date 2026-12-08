@@ -36,6 +36,7 @@ from aiohttp import WSMsgType, web
 
 from ...Threading import Workers
 from ... import StateMachine
+from ..GuiPostprocessor import GuiPostprocessor
 from .Flow import Flow
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -83,8 +84,46 @@ class Clients:
                 self._sending_preview.discard(ws)
 
 
-def make_app(flow, clients):
+def sound_files(config):
+    """The countdown sounds to serve, as {name: path}; empty if disabled."""
+    if not config.getBool("Audio", "enable"):
+        return {}
+
+    files = {}
+    for name, key in (("beep", "beep_wav"), ("shutter", "shutter_wav")):
+        path = os.path.abspath(config.get("Audio", key))
+        if os.path.isfile(path):
+            files[name] = path
+        else:
+            logging.warning('WebGui: Sound file "%s" not found', path)
+    return files
+
+
+def make_postprocessor(config):
+    """Printing for the web GUI, or None if it is off or cannot work here."""
+    if not config.getBool("Printer", "enable"):
+        return None
+
+    if config.get("Printer", "module") != "PyCUPS":
+        # PrinterPyQt5 paints with Qt, which the web GUI does not run.
+        logging.warning(
+            'WebGui: Printer module "%s" needs the Qt GUI, use PyCUPS. '
+            "Printing is off.",
+            config.get("Printer", "module"),
+        )
+        return None
+
+    try:
+        return GuiPostprocessor(config)
+    except Exception as e:
+        # E.g. CUPS not running - the photobooth itself should still start.
+        logging.exception("WebGui: Printing is off, setting it up failed: %s", e)
+        return None
+
+
+def make_app(flow, clients, sounds=None):
     """Create the aiohttp application serving page, picture and WebSocket."""
+    sounds = sounds or {}
 
     async def index(request):
         return web.FileResponse(os.path.join(STATIC_DIR, "index.html"))
@@ -121,8 +160,15 @@ def make_app(flow, clients):
 
         return ws
 
+    async def sound(request):
+        path = sounds.get(request.match_info["name"])
+        if path is None:
+            raise web.HTTPNotFound()
+        return web.FileResponse(path)
+
     app = web.Application()
     app.router.add_get("/", index)
+    app.router.add_get("/sound/{name}.wav", sound)
     app.router.add_get("/ws", websocket)
     app.router.add_get("/picture/{id}.jpg", picture)
     app.router.add_static("/static", STATIC_DIR)
@@ -151,12 +197,27 @@ class WebGui:
         def publish(view):
             loop.create_task(clients.send_view(view))
 
+        def background(fn, on_done):
+            def finished(future):
+                # Back on the event loop here.
+                try:
+                    result = future.result()
+                except Exception as e:
+                    logging.exception("WebGui: Background task failed: %s", e)
+                    result = None
+                if on_done is not None:
+                    on_done(result)
+
+            loop.run_in_executor(None, fn).add_done_callback(finished)
+
         flow = Flow(
             self._cfg,
             send=lambda event: self._comm.send(Workers.MASTER, event),
             publish=publish,
             call_later=loop.call_later,
             stop=stopped.set,
+            postprocessor=make_postprocessor(self._cfg),
+            background=background,
         )
 
         def on_message(message):
@@ -181,7 +242,7 @@ class WebGui:
 
         threading.Thread(target=receive, name="WebGuiReceiver", daemon=True).start()
 
-        runner = web.AppRunner(make_app(flow, clients))
+        runner = web.AppRunner(make_app(flow, clients, sound_files(self._cfg)))
         await runner.setup()
         site = web.TCPSite(runner, self._host, self._port)
         await site.start()

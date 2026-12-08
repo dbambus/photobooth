@@ -13,6 +13,10 @@ const MESSAGES = {
   shutdown: "Wird beendet …",
 };
 
+// Labels of postprocess offers come from the server's gettext, which may
+// still be the English original.
+const LABELS = { Print: "Drucken" };
+
 const $ = (id) => document.getElementById(id);
 const screens = new Map(
   [...document.querySelectorAll(".screen")].map((el) => [el.dataset.screen, el])
@@ -22,6 +26,7 @@ let socket = null;
 let view = { screen: "wait", message: "connecting" };
 let countdownTimer = null;
 let previewUrl = null;
+const sounds = {};
 
 // -- Connection ----------------------------------------------------------
 
@@ -109,7 +114,11 @@ const RENDER = {
     const ring = $("ring-fill");
     const elapsed = v.elapsed || 0;
     let left = Math.ceil(v.seconds - elapsed);
+    let first = true;
     const tick = () => {
+      // Like the Qt GUI: a beep whenever a full second has passed.
+      if (!first) play("beep", v.sound);
+      first = false;
       number.textContent = left > 0 ? left : "";
       number.classList.remove("tick");
       void number.offsetWidth; // restart the animation
@@ -120,6 +129,7 @@ const RENDER = {
     countdownTimer = setInterval(() => {
       if (left <= 0) {
         number.textContent = "";
+        play("shutter", v.sound);
         clearInterval(countdownTimer);
         return;
       }
@@ -147,6 +157,12 @@ const RENDER = {
     runBar($("review-bar"), v.seconds, v.elapsed);
   },
 
+  postprocess(v) {
+    $("postprocess-picture").src = v.picture;
+    $("postprocess-question").textContent = `${LABELS[v.label] || v.label}?`;
+    drainBar($("postprocess-bar"), v.seconds, v.elapsed);
+  },
+
   error(v) {
     $("error-origin").textContent = "Hoppla!";
     $("error-message").textContent = `${v.origin}: ${v.message}`;
@@ -162,6 +178,28 @@ function runBar(fill, seconds, elapsed = 0) {
   void fill.offsetWidth;
   fill.style.transition = `width ${Math.max(seconds - elapsed, 0)}s linear`;
   fill.style.width = "100%";
+}
+
+// Empty a time bar from full over `seconds` (a timeout running out).
+function drainBar(fill, seconds, elapsed = 0) {
+  const left = seconds > 0 ? Math.max(1 - elapsed / seconds, 0) : 0;
+  fill.style.transition = "none";
+  fill.style.width = `${left * 100}%`;
+  void fill.offsetWidth;
+  fill.style.transition = `width ${Math.max(seconds - elapsed, 0)}s linear`;
+  fill.style.width = "0";
+}
+
+// Play a countdown sound; `sound` is null when sounds are switched off.
+// The kiosk browser runs with --autoplay-policy=no-user-gesture-required;
+// in a normal browser the first key press unlocks audio as well.
+function play(name, sound) {
+  if (!sound) return;
+  if (!sounds[name]) sounds[name] = new Audio(`/sound/${name}.wav`);
+  const audio = sounds[name];
+  audio.volume = Math.min(Math.max(sound.volume, 0), 1);
+  audio.currentTime = 0;
+  audio.play().catch(() => {});
 }
 
 function flash() {
