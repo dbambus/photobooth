@@ -159,7 +159,7 @@ def mainloop(comm, context):
                     return exit_code
         except Exception as e:
             logging.exception('Main: Exception "{}"'.format(e))
-            comm.send(Workers.MASTER, ErrorEvent("Gpio", str(e)))
+            comm.send(Workers.MASTER, ErrorEvent("Master", str(e)))
 
 
 def run(argv, is_run):

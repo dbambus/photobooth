@@ -1,8 +1,8 @@
 # photobooth
 
-[![Buy me a coffee](https://www.buymeacoffee.com/assets/img/custom_images/black_img.png)](https://www.buymeacoffee.com/reuterbal)
-
 A flexible Photobooth software.
+
+This is a fork of [reuterbal/photobooth](https://github.com/reuterbal/photobooth) by Balthasar Reuter, adapted to run on an Intel NUC with a Canon EOS RP and a Canon Selphy photo printer.
 
 It supports many different camera models, the appearance can be adapted to your likings, and it runs on many different hardware setups.
 
@@ -20,7 +20,7 @@ This is a Python application to build your own photobooth.
 * Support for external buttons and lamps via GPIO interface
 * Rudimentary WebDAV upload functionality (saves pictures to WebDAV storage) and mailer feature (mails pictures to a fixed email address)
 * Theming support using [Qt stylesheets](https://doc.qt.io/qt-5/stylesheet-syntax.html)
-* Ability to take a short Boomerang-GIF (looping forwards and backwards) with the Live preview
+* Boomerang-GIF mode (looping forwards and backwards) - currently incomplete: the button is there, but a normal picture is taken
 
 ### Screenshots
 Screenshots produced using `CameraDummy` that produces unicolor images.
@@ -28,27 +28,31 @@ Screenshots produced using `CameraDummy` that produces unicolor images.
 #### Theme _pastel_
 <img alt="Idle screen" title="Idle screen" src="screenshots/pastel_1.png" width="280" /> <img alt="Greeter screen" title="Greeter screen" src="screenshots/pastel_2.png" width="280" /> <img alt="Countdown screen" title="Countdown screen" src="screenshots/pastel_3.png" width="280" /> <img alt="Postprocessing screen" title="Postprocessing screen" src="screenshots/pastel_4.png" width="280" /> <img alt="Settings screen" title="Settings screen" src="screenshots/pastel_settings.png" width="280" />
 
-#### Theme _dark_
-<img alt="Idle screen" title="Idle screen" src="screenshots/dark_1.png" width="280" /> <img alt="Greeter screen" title="Greeter screen" src="screenshots/dark_2.png" width="280" /> <img alt="Countdown screen" title="Countdown screen" src="screenshots/dark_3.png" width="280" /> <img alt="Postprocessing screen" title="Postprocessing screen" src="screenshots/dark_4.png" width="280" />
-
 ### Technical specifications
 * Many camera models supported, thanks to interfaces to [gPhoto2](http://www.gphoto.org/), [OpenCV](https://opencv.org/),  [Raspberry Pi camera module](https://projects.raspberrypi.org/en/projects/getting-started-with-picamera)
 * Tested on Standard x86 hardware and [Raspberry Pi](https://raspberrypi.org/) models 1B+, 2B, 3B, and 3B+
 * Flexible, modular design: Easy to add features or customize the appearance
 * Multi-threaded for responsive GUI and fast processing
-* Based on [Python 3](https://www.python.org/), [Pillow](https://pillow.readthedocs.io), and [Qt5](https://www.qt.io/developers/)
+* Based on [Python 3](https://www.python.org/), [Pillow](https://pillow.readthedocs.io), and [Qt](https://www.qt.io/developers/) - PyQt6, or PyQt5 as a fallback, via [qtpy](https://github.com/spyder-ide/qtpy)
+
+### Changes in this fork
+* Runs on Python 3.12+ / Debian 13 and Qt6 (PyQt5 still works)
+* Canon EOS RP support: model configuration, live view kept alive, RAW+JPEG capture where only the JPEG is transferred and the RAW stays on the card; RAW capture can be switched off in the settings
+* Faster capture: the camera's JPEG is passed on without re-encoding
+* Canon Selphy printing via CUPS: paper size read from the printer's PPD, print offered only while the printer is available, compact print confirmation
+* Progress bar while capturing, subtle animations, shutter flash
+* USB trigger button firmware for an Adafruit KB2040 ([firmware/trigger-button](firmware/trigger-button))
 
 ### History
-I started this project for my own wedding in 2015.
+Balthasar Reuter started this project for his own wedding in 2015.
 See [Version 0.1](https://github.com/reuterbal/photobooth/tree/v0.1) for the original version.
-Github user [hackerb9](https://github.com/hackerb9/photobooth) forked this version and added a print functionality.
-However, I was not happy with the original software design and the limited options provided by the previously used [pygame](https://www.pygame.org) GUI library and thus abandoned the original version.
-Since then it underwent a complete rewrite, with vastly improved performance and a much more modular and mature software design.
+Github user [hackerb9](https://github.com/hackerb9/photobooth) forked that version and added a print functionality.
+The original version, based on the [pygame](https://www.pygame.org) GUI library, was later abandoned in favour of a complete rewrite with a much more modular software design, which is what this fork builds on.
 
 ## Installation and usage
 
 ### Hardware requirements
-* Some computer/SoC that is able to run Python 3.5+ as well as any of the supported camera libraries
+* Some computer/SoC that is able to run Python 3.9+ as well as any of the supported camera libraries
 * Camera supported by gPhoto 2 (see [compatibility list](http://gphoto.org/proj/libgphoto2/support.php)), OpenCV (e.g., most standard webcams), or a Raspberry Pi Camera Module.
 * Optional: External buttons and lamps (in combination with gpiozero-compatible hardware)
 * Optional: On systems without GPIO pins, a USB HID keyboard device (e.g. a
@@ -67,13 +71,7 @@ The software design is very modular.
 Feel free to add new postprocessing components, a GUI based on some other library, etc.
 
 ## Feedback and bugs
-I appreciate any feedback or bug reports.
-Please submit them via the [Issue tracker](https://github.com/reuterbal/photobooth/issues/new?template=bug_report.md) and always include your `photobooth.log` file (is created automatically in the top folder) and a description of your hardware and software setup.
-
-I am also happy to hear any success stories! Feel free to [submit them here](https://github.com/reuterbal/photobooth/issues/new?template=success-story.md).
-
-If you find this application useful, please consider [buying me a coffee](https://www.buymeacoffee.com/reuterbal).
-
+Please report problems with this fork via its [issue tracker](https://github.com/dbambus/photobooth/issues/new?template=bug_report.md) and include your `photobooth.log` file (created automatically in the top folder) and a description of your hardware and software setup.
 
 ## License
-I provide this code under AGPL v3. See [LICENSE](https://github.com/reuterbal/photobooth/blob/master/LICENSE.txt).
+This code is provided under AGPL v3, like the original project. See [LICENSE](LICENSE.txt).

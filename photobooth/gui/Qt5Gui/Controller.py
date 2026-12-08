@@ -35,7 +35,7 @@ try:
 except ImportError:
     __QTMULTIMEDIAIMPORTED__ = False
 
-from PIL import Image, ImageQt
+from PIL import Image
 
 from ...StateMachine import GuiEvent, TeardownEvent
 from ...Threading import Workers
@@ -333,11 +333,6 @@ class Controller(GuiSkeleton):
         self._gui.centralWidget().picture = q_image
         self._gui.centralWidget().update()
 
-#    def updateCountdown(self, event):
-#        picture = Image.open(event.picture)
-#        self._gui.centralWidget().picture = ImageQt.imageQt(picture)
-#       self._gui.centralWidget().update()
-
     # Assumed duration of a shot until the first one has been measured.
     DEFAULT_CAPTURE_SECONDS = 2.5
     # Number of recent shots the average is taken over.
@@ -423,28 +418,6 @@ class Controller(GuiSkeleton):
                 lambda: self._comm.send(Workers.MASTER, GuiEvent("postprocess")),
             )
             self._postprocess.do(self._picture)
-
-#    def showReview(self, state):
-#        if state.gif:
-#            review_time = self._cfg.getInt("Photobooth", "display_time") * 1000
-#            self._setWidget(Screens.GIFMessage(state.picture))
-#            QtCore.QTimer.singleShot(
-#                review_time,
-#                lambda: self._comm.send(Workers.MASTER, GuiEvent("postprocess")),
-#            )
-#            picture = Image.open(state.picture)
-#            self._picture = ImageQt.imageQt(picture)
-#            self._postprocess.do(self._picture, gif=True)
-#        else:
-#           picture = Image.open(state.picture)
-#            self._picture = ImageQt.imageQt(picture)
-#            review_time = self._cfg.getInt("Photobooth", "display_time") * 1000
-#            self._setWidget(Screens.PictureMessage(self._picture))
-#            QtCore.QTimer.singleShot(
-#                review_time,
-#                lambda: self._comm.send(Workers.MASTER, GuiEvent("postprocess")),
-#            )
-#            self._postprocess.do(self._picture)
 
     def showPostprocess(self, state):
         tasks = self._postprocess.get(self._picture, state.gif)
