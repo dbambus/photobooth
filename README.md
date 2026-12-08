@@ -42,6 +42,7 @@ Screenshots produced using `CameraDummy` that produces unicolor images.
 * Canon Selphy printing via CUPS: paper size read from the printer's PPD, print offered only while the printer is available, compact print confirmation
 * Progress bar while capturing, subtle animations, shutter flash
 * USB trigger button firmware for an Adafruit KB2040 ([firmware/trigger-button](firmware/trigger-button))
+* Optional Web GUI: the screens as an HTML/CSS page in Chromium kiosk mode, with a settings page generated from `defaults.cfg` (see [INSTALL.md](INSTALL.md#web-gui-in-kiosk-mode))
 
 ### History
 Balthasar Reuter started this project for his own wedding in 2015.

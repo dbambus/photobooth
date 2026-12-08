@@ -124,7 +124,7 @@ uv venv --python 3.13
 ```
 `uv` fetches a matching interpreter if the system does not provide one.
 Activation works the same way, and `uv pip install` replaces `pip install` in
-the next step. `autostart.sh` calls `.venv/bin/python` directly, so it works
+the next step. `start-photobooth.sh` calls `.venv/bin/python` directly, so it works
 with either variant.
 
 ### Install photobooth with dependencies
@@ -146,6 +146,7 @@ These include:
 - `gphoto2-cffi` if you want to use the `gphoto2-cffi` bindings
 - `raw` if your camera writes RAW files without an accompanying JPEG, so they
   have to be developed on the fly (not needed for the usual RAW+JPEG setup)
+- `web` for the Web GUI (aiohttp), see below
 
 ## Run Photobooth
 If not yet done, activate your virtual environment
@@ -170,3 +171,69 @@ You can trigger the countdown via space bar or an external button.
 To exit the application, use the Esc-key or an external button.
 
 You can directly startup the photobooth to the idle screen (skipping the welcome screen) by appending the parameter `--run`.
+
+## Web GUI in kiosk mode
+
+Instead of the Qt window, the photobooth can show its screens as a web page
+in a browser running in kiosk mode (full screen, no address bar). The page
+is served by the photobooth itself; nothing is needed from the internet.
+
+### Install
+```bash
+pip install -e .[web]
+sudo apt install chromium
+```
+
+### Switch to the Web GUI
+In `photobooth.cfg` (create it in the photobooth folder if it does not
+exist yet), set
+```ini
+[Gui]
+module = Web
+```
+Further settings can be changed later on the settings page, see below.
+
+### Start
+```bash
+./start-photobooth.sh
+```
+starts the photobooth, waits until its web server answers and then opens
+Chromium in kiosk mode on `http://127.0.0.1:8080/`. The browser uses a
+profile of its own (`~/.cache/photobooth-kiosk`) and may play the countdown
+sounds without a click first.
+
+- Closing the browser (Alt+F4) ends the photobooth as well.
+- If the browser crashes, it is opened again.
+- If the photobooth ends, the browser is closed.
+- `PHOTOBOOTH_BROWSER=google-chrome ./start-photobooth.sh` uses another
+  browser, `PHOTOBOOTH_BROWSER=none` starts the photobooth only, e.g. to
+  open the page from another device (set `web_host = 0.0.0.0` for that).
+
+With `[Gui] module = PyQt5` the same script starts the Qt window as before.
+
+### Settings
+The start screen has an "Einstellungen" button. The settings page lists
+everything from `defaults.cfg`; saving writes `photobooth.cfg` and restarts
+the photobooth. For safety it only opens in the browser on the photobooth
+itself and only saves while the start screen is shown. Press Esc on the idle
+screen to get back to the start screen.
+
+### Start automatically after login
+Adjust the paths in `photobooth.desktop` if the photobooth does not live in
+`/root/Desktop/photobooth`, then
+```bash
+mkdir -p ~/.config/autostart
+cp photobooth.desktop ~/.config/autostart/
+```
+
+### Keep the screen on
+Under X11 the start script switches screen blanking off itself. Debian 13
+with GNOME runs Wayland by default, where this has to be done once in the
+desktop settings:
+```bash
+gsettings set org.gnome.desktop.session idle-delay 0
+gsettings set org.gnome.desktop.screensaver lock-enabled false
+gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing'
+```
+Automatic login (Settings > Users) lets the photobooth come up after a power
+cut without a keyboard.

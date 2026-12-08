@@ -1,5 +1,5 @@
 #!/bin/bash
+# Kept for existing autostart entries; start-photobooth.sh does the work,
+# including the kiosk browser for the Web GUI.
 
-cd "$(dirname "$0")"
-.venv/bin/python -m photobooth --run
-
+exec "$(dirname "$0")/start-photobooth.sh" "$@"
